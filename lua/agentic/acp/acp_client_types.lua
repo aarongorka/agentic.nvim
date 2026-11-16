@@ -121,6 +121,8 @@
 --- @class agentic.acp.RawInput
 --- @field file_path? string
 --- @field filePath? string OpenCode was sending it camelCase
+--- @field fileName? string Copilot, for a new file
+--- @field path? string Copilot, for read requests
 --- @field new_string? string
 --- @field newString? string OpenCode was sending it camelCase
 --- @field old_string? string

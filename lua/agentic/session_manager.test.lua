@@ -1610,6 +1610,70 @@ describe("agentic.SessionManager", function()
         )
     end)
 
+    describe("hidden environment resource reads", function()
+        --- @return table session, table written
+        local function make_session()
+            local written = { blocks = {}, updates = {}, history = {} }
+            local session = {
+                _hidden_tool_call_ids = {},
+                message_writer = {
+                    tool_call_blocks = {},
+                    write_tool_call_block = function(self, tc)
+                        written.blocks[#written.blocks + 1] = tc.tool_call_id
+                        self.tool_call_blocks[tc.tool_call_id] = tc
+                    end,
+                    update_tool_call_block = function(_, tc)
+                        written.updates[#written.updates + 1] = tc.tool_call_id
+                    end,
+                },
+                chat_history = {
+                    add_message = function(_, msg)
+                        written.history[#written.history + 1] = msg
+                    end,
+                    update_tool_call = function() end,
+                },
+                diff_coordinator = { clear = function() end },
+                permission_manager = {
+                    remove_request_by_tool_call_id = function() end,
+                },
+            }
+            return session, written
+        end
+
+        it("renders nothing for a read of the acp-resource temp file", function()
+            local session, written = make_session()
+
+            SessionManager._on_tool_call(session, {
+                tool_call_id = "env-1",
+                kind = "read",
+                file_path = "/var/folders/T/acp-resource-abc123.txt",
+                status = "pending",
+            })
+            -- The update carries no path, so it must be matched by id.
+            SessionManager._on_tool_call_update(
+                session,
+                { tool_call_id = "env-1", kind = "read", status = "completed" }
+            )
+
+            assert.equal(#written.blocks, 0)
+            assert.equal(#written.updates, 0)
+            assert.equal(#written.history, 0)
+        end)
+
+        it("still renders an ordinary read", function()
+            local session, written = make_session()
+
+            SessionManager._on_tool_call(session, {
+                tool_call_id = "read-1",
+                kind = "read",
+                file_path = "/tmp/data.tf",
+                status = "pending",
+            })
+
+            assert.same(written.blocks, { "read-1" })
+        end)
+    end)
+
     describe("_handle_input_submit /new while generating", function()
         it("allows /new even when is_generating is true", function()
             local SessionRegistry = require("agentic.session_registry")

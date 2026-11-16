@@ -2341,6 +2341,25 @@ describe("ACPClient", function()
             )
         end)
 
+        it("replaces a generic Copilot read title with the file path", function()
+            local client = create_ready_client()
+
+            ---@diagnostic disable: invisible, assign-type-mismatch
+            local message = client:__build_tool_call_message({
+                toolCallId = "tc-x",
+                kind = "read",
+                title = "Access paths outside trusted directories",
+                rawInput = { path = "/etc/hosts" },
+                locations = { { path = "/etc/hosts" } },
+            })
+            ---@diagnostic enable: invisible, assign-type-mismatch
+
+            assert.equal(
+                vim.fn.fnamemodify("/etc/hosts", ":~:."),
+                message.argument
+            )
+        end)
+
         it("keeps an edit title that names the file", function()
             local client = create_ready_client()
 

@@ -32,6 +32,7 @@ local Hooks = require("agentic.utils.hooks")
 --- @field todo_list agentic.ui.TodoList
 --- @field chat_history agentic.ui.ChatHistory
 --- @field history_to_send agentic.ui.ChatHistory.Message[]|nil
+--- @field _hidden_tool_call_ids table<string, boolean> Provider reads of the embedded environment resource, kept out of the chat
 --- @field _connection_error boolean
 --- @field _destroyed boolean Async callbacks must re-check this at RUN time, not capture it
 --- @field _session_creation_failed boolean
@@ -82,6 +83,7 @@ function SessionManager:new(agent, provider_name, on_new_session)
         session_id = nil,
         provider_name = provider_name,
         _is_first_message = true,
+        _hidden_tool_call_ids = {},
         is_generating = false,
         _connection_error = false,
         _destroyed = false,
@@ -408,9 +410,44 @@ function SessionManager:_on_session_update(update, replaying)
     Hooks.invoke("on_session_update", hook_data)
 end
 
+--- Copilot spills the embedded `agentic://environment` resource to a temp
+--- `acp-resource-*.txt` file and reads it back as a tool call. That read is
+--- noise in the chat, so it is never rendered.
+--- @param tool_call agentic.ui.MessageWriter.ToolCallBlock
+--- @return boolean hidden
+function SessionManager:_is_hidden_tool_call(tool_call)
+    local hidden = self._hidden_tool_call_ids
+    if not hidden then
+        hidden = {}
+        self._hidden_tool_call_ids = hidden
+    end
+
+    if hidden[tool_call.tool_call_id] then
+        return true
+    end
+
+    local is_resource_read = false
+    if tool_call.kind == "read" then
+        local basename = vim.fs.basename(tool_call.file_path or "")
+        local argument = tool_call.argument or ""
+        is_resource_read = basename:find("^acp%-resource%-") ~= nil
+            or argument:find("acp-resource-", 1, true) ~= nil
+    end
+
+    if is_resource_read then
+        hidden[tool_call.tool_call_id] = true
+    end
+
+    return is_resource_read
+end
+
 --- @param tool_call agentic.ui.MessageWriter.ToolCallBlock
 --- @param replaying boolean|nil
 function SessionManager:_on_tool_call(tool_call, replaying)
+    if SessionManager._is_hidden_tool_call(self, tool_call) then
+        return
+    end
+
     if self.message_writer.tool_call_blocks[tool_call.tool_call_id] then
         -- Some providers (Mistral) send several `tool_call` for one id.
         self:_on_tool_call_update(tool_call, replaying)
@@ -431,6 +468,10 @@ end
 --- @param tool_call_update agentic.ui.MessageWriter.ToolCallBlock
 --- @param replaying boolean|nil
 function SessionManager:_on_tool_call_update(tool_call_update, replaying)
+    if SessionManager._is_hidden_tool_call(self, tool_call_update) then
+        return
+    end
+
     if
         not self.message_writer.tool_call_blocks[tool_call_update.tool_call_id]
     then

@@ -644,11 +644,14 @@ function ACPClient:__build_tool_call_message(update)
         end
     end
 
-    -- Copilot's permission request titles a new file just "Create file", with
-    -- the path only in `rawInput.fileName`.
-    if update.kind == "edit" and message.file_path and message.argument then
+    -- Copilot's permission requests use generic titles ("Create file",
+    -- "Access paths outside trusted directories") with the path only in
+    -- `rawInput` / `locations`.
+    local is_path_kind = update.kind == "edit" or update.kind == "read"
+    local title = message.argument
+    if is_path_kind and message.file_path and title then
         local basename = vim.fs.basename(message.file_path)
-        if not message.argument:find(basename, 1, true) then
+        if not title:find(basename or "", 1, true) then
             message.argument = vim.fn.fnamemodify(message.file_path, ":~:.")
         end
     end
