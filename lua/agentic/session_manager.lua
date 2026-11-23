@@ -822,6 +822,17 @@ function SessionManager:_build_handlers(is_replaying)
                 tab_page_id = self.widget:get_visible_tab_id(),
             })
 
+            local hidden_ids = self._hidden_tool_call_ids or {}
+            if hidden_ids[request.toolCall.toolCallId] then
+                -- No block is rendered, so there is nowhere to show buttons.
+                for _, option in ipairs(request.options) do
+                    if option.kind == "allow_once" then
+                        callback(option.optionId)
+                        return
+                    end
+                end
+            end
+
             self.status_animation:stop()
 
             local function wrapped_callback(option_id)

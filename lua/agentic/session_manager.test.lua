@@ -2014,6 +2014,27 @@ describe("agentic.SessionManager", function()
             assert.is_nil(callback_spy.calls[1][1])
         end)
 
+        it("auto-allows a permission request for a hidden tool call", function()
+            session._hidden_tool_call_ids = { ["env-1"] = true }
+            local add_spy = spy.new(function() end)
+            session.permission_manager.add_request = add_spy --[[@as function]]
+            local callback_spy = spy.new(function() end)
+
+            local handlers = session:_build_handlers()
+            handlers.on_request_permission({
+                sessionId = "test-session-123",
+                toolCall = { toolCallId = "env-1", kind = "read" },
+                options = {
+                    { optionId = "no", name = "No", kind = "reject_once" },
+                    { optionId = "yes", name = "Yes", kind = "allow_once" },
+                },
+            }, callback_spy --[[@as function]])
+
+            assert.spy(add_spy).was.called(0)
+            assert.spy(callback_spy).was.called(1)
+            assert.equal("yes", callback_spy.calls[1][1])
+        end)
+
         it("does not fail when hook is not configured", function()
             Config.hooks.on_request_permission = nil
 
