@@ -418,6 +418,11 @@ function SessionRegistry.choose_session_lifecycle(session, prompt, on_selected)
         return
     end
 
+    if Config.confirm_session_destroy == false then
+        on_selected(true)
+        return
+    end
+
     vim.ui.select({
         KEEP_CURRENT_SESSION,
         DESTROY_CURRENT_SESSION,

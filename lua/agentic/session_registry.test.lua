@@ -142,6 +142,7 @@ describe("agentic.SessionRegistry", function()
 
     config_mock = {
         provider = "claude-acp",
+        confirm_session_destroy = true,
         acp_providers = {
             ["claude-acp"] = { command = "claude-code-acp" },
             ["gemini-acp"] = { command = "gemini" },
@@ -663,6 +664,27 @@ describe("agentic.SessionRegistry", function()
             SessionRegistry.create_with_current_session_guard(function() end)
 
             assert.spy(select_stub).was.called(0)
+            assert.equal(1, vim.tbl_count(SessionRegistry.sessions))
+        end)
+
+        it("destroys without prompting when confirmation is disabled", function()
+            local current = SessionRegistry.resolve_or_create()
+            local select_stub = get_select_stub()
+            config_mock.confirm_session_destroy = false
+            local target
+
+            SessionRegistry.create_with_current_session_guard(function(session)
+                target = session
+            end)
+
+            assert.spy(select_stub).was.called(0)
+
+            for _, callback in ipairs(target._ready_callbacks) do
+                callback(target)
+            end
+
+            config_mock.confirm_session_destroy = true
+            assert.is_nil(SessionRegistry.get(current.session_key))
             assert.equal(1, vim.tbl_count(SessionRegistry.sessions))
         end)
 

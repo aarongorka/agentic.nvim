@@ -356,8 +356,11 @@
 --- @field acp_configs agentic.UserConfig.ACPConfigs
 --- @field settings agentic.UserConfig.Settings
 --- @field provider_switcher agentic.UserConfig.ProviderSwitcher
+--- @field confirm_session_destroy boolean When false, starting or restoring a session never prompts and always destroys the current one
 local ConfigDefault = {
     debug = false,
+
+    confirm_session_destroy = true,
 
     provider = "claude-agent-acp",
 
