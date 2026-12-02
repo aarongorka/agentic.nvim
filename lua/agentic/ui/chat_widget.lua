@@ -614,11 +614,8 @@ function ChatWidget:_create_buf_nrs()
         }),
     }
 
-    -- The chat buffer's highlighting is managed by MessageWriter.
-    for name, bufnr in pairs(buf_nrs) do
-        if name ~= "chat" then
-            pcall(vim.treesitter.start, bufnr, "markdown")
-        end
+    for _, bufnr in pairs(buf_nrs) do
+        pcall(vim.treesitter.start, bufnr, "markdown")
     end
 
     return buf_nrs

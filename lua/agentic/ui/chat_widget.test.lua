@@ -110,6 +110,15 @@ describe("agentic.ui.ChatWidget", function()
             end)
 
             it(
+                "starts treesitter markdown highlighting on the chat buffer",
+                function()
+                    assert.is_not_nil(
+                        vim.treesitter.highlighter.active[widget.buf_nrs.chat]
+                    )
+                end
+            )
+
+            it(
                 "show() creates chat and input windows only when buffers are empty",
                 function()
                     assert.is_falsy(widget:is_open())
